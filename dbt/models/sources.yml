@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    description: >
+      Raw OpenSky aircraft state-vector snapshots — append-only/immutable, all columns text,
+      plus lineage (poll_id, snapshot_time, fetched_at). Re-polling appends a new snapshot.
+    loaded_at_field: "cast(fetched_at as timestamp)"
+    freshness:
+      warn_after: {count: 2, period: hour}
+      error_after: {count: 12, period: hour}
+    tables:
+      - name: aircraft_states_raw
+        description: "One row per aircraft per poll, exactly as returned by /states/all."
+        columns:
+          - name: icao24
+            description: "ICAO 24-bit transponder address — the aircraft's hardware id."
+            tests:
+              - not_null: {severity: warn}
+      - name: ingest_log
+        description: "One row per poll: rows landed, bbox, status, timestamps."

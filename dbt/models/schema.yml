@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: silver_validated
+    description: "Cleanse/validate sub-stage: every staged row + a dq_reason ('' = valid)."
+    columns:
+      - name: dq_reason
+        description: "Validation verdict; '' when valid, else the failing check."
+        tests: [not_null]
+
+  - name: silver_aircraft_states
+    description: >
+      Clean, typed, de-duplicated state fact — one row per (poll_id, icao24), with derived
+      altitude band, imperial conversions, and vertical state. Failed rows are in quarantine.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [poll_id, icao24]
+    columns:
+      - name: icao24
+        tests: [not_null]
+      - name: latitude
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: -90
+              max_value: 90
+      - name: longitude
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: -180
+              max_value: 180
+      - name: altitude_band
+        tests:
+          - accepted_values:
+              values: ['ground', 'unknown', '0-10k ft', '10-20k ft', '20-30k ft', '30-40k ft', '40k+ ft']
+
+  - name: dim_aircraft
+    description: "Conformed aircraft dimension (one row per ICAO24 transponder address)."
+    columns:
+      - name: aircraft_key
+        tests: [unique, not_null]
+      - name: icao24
+        tests: [unique, not_null]
+
+  - name: dim_poll
+    description: "Conformed poll/time dimension (one row per snapshot)."
+    columns:
+      - name: poll_key
+        tests: [unique, not_null]
+
+  - name: fct_aircraft_state
+    description: "Atomic periodic-snapshot fact: one row per aircraft per poll."
+    columns:
+      - name: aircraft_key
+        tests:
+          - not_null
+          - relationships: {to: ref('dim_aircraft'), field: aircraft_key}
+      - name: poll_key
+        tests:
+          - not_null
+          - relationships: {to: ref('dim_poll'), field: poll_key}
+
+  - name: gold_activity_over_time
+    description: "Traffic time series — aircraft / airborne / on-ground counts per poll."
+    columns:
+      - name: snapshot_ts
+        tests: [not_null, unique]

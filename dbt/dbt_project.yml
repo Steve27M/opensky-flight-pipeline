@@ -1,0 +1,22 @@
+name: 'opensky_flights'
+version: '1.0.0'
+config-version: 2
+profile: 'opensky_flights'
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  opensky_flights:
+    staging:
+      +schema: staging
+      +materialized: view
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table

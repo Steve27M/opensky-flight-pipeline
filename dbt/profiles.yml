@@ -1,0 +1,10 @@
+# dbt profile for the local DuckDB warehouse.
+# Production swap: change this block to type: bigquery / snowflake / postgres
+# (same models, different adapter + connection).
+opensky_flights:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "../data/flights.duckdb"
+      threads: 4
